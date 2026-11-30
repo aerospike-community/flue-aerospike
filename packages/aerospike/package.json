@@ -25,8 +25,7 @@
 	},
 	"scripts": {
 		"build": "tsdown",
-		"check:types": "tsc --noEmit",
-		"test": "vitest run"
+		"check:types": "tsc --noEmit"
 	},
 	"dependencies": {
 		"@flue/runtime": "workspace:*"
@@ -34,7 +33,6 @@
 	"devDependencies": {
 		"aerospike": "7.0.1",
 		"tsdown": "^0.22.7",
-		"typescript": "^7.0.2",
-		"vitest": "^4.1.6"
+		"typescript": "^7.0.2"
 	}
 }

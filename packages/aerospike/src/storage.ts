@@ -61,7 +61,7 @@ export interface AerospikeApi {
 	operations: { write(bin: string, value: unknown): unknown };
 	batchType: { BATCH_WRITE: number };
 	BatchWritePolicy: new (policy: object) => object;
-	policy: { exists: { CREATE: number } };
+	policy: { exists: { CREATE: number }; gen: { EQ: number } };
 	status: { ERR_INDEX_FOUND: number; ERR_RECORD_EXISTS: number };
 }
 export interface AerospikeRunner {
@@ -163,7 +163,9 @@ export class AerospikeRecords {
 							`@flue/aerospike batch read failed for ${set}/${id} with status ${result.status}.`,
 						);
 					if (!result.record)
-						throw new Error(`@flue/aerospike batch read succeeded without a record for ${set}/${id}.`);
+						throw new Error(
+							`@flue/aerospike batch read succeeded without a record for ${set}/${id}.`,
+						);
 					if (result.record.bins.logical_id !== id)
 						throw new Error(`@flue/aerospike primary-key digest collision in ${set}.`);
 					return {
@@ -199,15 +201,17 @@ export class AerospikeRecords {
 	async createInTransaction<T>(set: string, id: string, value: T, policy: object): Promise<void> {
 		await this.client.put(this.key(set, id), binsFor(value, id), null, {
 			...policy,
-			exists: 1,
+			exists: this.api.policy.exists.CREATE,
 		});
 	}
 	async create<T>(set: string, id: string, value: T): Promise<boolean> {
 		try {
-			await this.client.put(this.key(set, id), binsFor(value, id), null, { exists: 1 });
+			await this.client.put(this.key(set, id), binsFor(value, id), null, {
+				exists: this.api.policy.exists.CREATE,
+			});
 			return true;
 		} catch (error) {
-			if (errorCode(error) === 5) return false;
+			if (errorCode(error) === this.api.status.ERR_RECORD_EXISTS) return false;
 			throw error;
 		}
 	}
@@ -220,7 +224,12 @@ export class AerospikeRecords {
 	}
 	async replace<T>(row: VersionedRow<unknown>, value: T): Promise<boolean> {
 		try {
-			await this.client.put(row.key, binsFor(value, row.id), { gen: row.generation }, { gen: 1 });
+			await this.client.put(
+				row.key,
+				binsFor(value, row.id),
+				{ gen: row.generation },
+				{ gen: this.api.policy.gen.EQ },
+			);
 			return true;
 		} catch (error) {
 			if (errorCode(error) === GEN_MISMATCH || errorCode(error) === NOT_FOUND) return false;
@@ -278,7 +287,7 @@ export class AerospikeRecords {
 			namespaceConfig.some((node) => !node.info.includes('strong-consistency=true'))
 		)
 			throw new Error(
-				`@flue/aerospike requires namespace "${this.namespace}" to use strong consistency.`,
+				`@flue/aerospike requires namespace "${this.namespace}" to use strong consistency and multi-record transactions (Enterprise Edition required; Community Edition is not supported).`,
 			);
 		const meta = await this.get<{ formatVersion: number }>('meta', 'format');
 		if (!meta) {
@@ -364,7 +373,7 @@ export function compositeId(...parts: readonly (string | number)[]): string {
 }
 
 function indexSpecs(prefix: string, types: AerospikeApi['indexDataType']) {
-	const { STRING, INTEGER } = types;
+	const { STRING } = types;
 	const specs = [
 		{ set: 'submissions', bin: 'status', datatype: STRING },
 		{ set: 'submissions', bin: 'session_key', datatype: STRING },
@@ -372,7 +381,6 @@ function indexSpecs(prefix: string, types: AerospikeApi['indexDataType']) {
 		{ set: 'submission_chunks', bin: 'submission_id', datatype: STRING },
 		{ set: 'streams', bin: 'path', datatype: STRING },
 		{ set: 'stream_batches', bin: 'path', datatype: STRING },
-		{ set: 'stream_batches', bin: 'prod_seq', datatype: INTEGER },
 	];
 	return specs.map((spec) => ({
 		...spec,

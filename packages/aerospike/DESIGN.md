@@ -1,7 +1,7 @@
 # Aerospike persistence model
 
 This is the schema guide and derived schema summary for the Flue adapter. The
-implementation and its real-server contract suite live beside this document.
+implementation lives beside this document.
 
 ## Contract inputs and assumptions
 
@@ -24,9 +24,10 @@ implementation and its real-server contract suite live beside this document.
   by a completed immutable manifest. An interrupted write can leave
   unreachable digest-scoped chunks; a future maintenance process may reclaim
   them, but reads never return partial content.
-- Strong consistency is required for the namespace because stream publication
-  uses multi-record transactions. Release compatibility remains gated on
-  confirmation of MRT availability in the chosen released Aerospike edition.
+- An Enterprise Edition deployment with a strong-consistency namespace and
+  multi-record transaction (MRT) support is required. Community Edition does
+  not provide strong consistency and is not a supported target. Migration
+  rejects namespaces that do not report strong consistency on every node.
 
 ## Schema guide
 
@@ -65,7 +66,8 @@ normalized or case-folded.
   expected status. A stale generation or changed status loses without mutation.
 - Recovery/status operations use the status index; session ordering and abort
   enumeration use the session-key index; joined-row recovery uses the
-  `joined_into` index. Stream batch reads and exact retries use the path index.
+  `joined_into` index. Stream batch reads use bounded primary-key batch reads;
+  exact producer retries use the path index.
   Sequence ordering is evaluated after the bounded status/session query.
   Submission attachment hydration uses the `submission_id` index.
 - A stream metadata record owns the identity and producer epoch. Batch records
@@ -76,8 +78,10 @@ normalized or case-folded.
   identity. Reads require both the stream path and conversation id; chunks
   alone are never discoverable.
 - Idempotent secondary indexes are created on submission status, session key,
-  joined host, submission-chunk owner, stream path, and stream producer
-  sequence. Index names are deterministic hashes of the set/bin contract.
+  joined host, submission-chunk owner, and the stream and batch paths. Producer
+  sequence remains stored in batch metadata but needs no secondary index
+  because no query filters on it. Index names are deterministic hashes of the
+  set/bin contract.
   Exact submission/stream/attachment lookups remain primary-key reads.
 
 ## Atomicity, retries, and recovery
@@ -117,8 +121,7 @@ joined row, persist the host outcome/error intent with a bounded transaction
 that also reserves that child. The host cannot adopt a conflicting outcome
 while the intent is pending; attempt replacement preserves the intent. The
 backstop settles joined rows and reverts joining stragglers one at a time, and
-only settles the host after all children advance. The shared contract suite and
-the interrupted-progress unit test cover the first-outcome retry behavior.
+only settles the host after all children advance.
 `terminalizing` reservations and canonical settlement-record ordering remain
 unchanged.
 

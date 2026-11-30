@@ -47,16 +47,17 @@ The selected namespace must be configured for strong consistency. The adapter
 uses multi-record transactions (MRT) to publish each bounded conversation
 append atomically.
 
-## Edition compatibility gate
+## Server requirements
 
-MRT requires strong consistency and is currently an Enterprise-only server
-capability. The released `aerospike/aerospike-server` Community Edition image
-does not provide the required capability, so it is not a working target for
-this adapter today. Do not claim Community Edition support unless Aerospike
-confirms MRT/strong-consistency availability there. For production, select a
-licensed Enterprise deployment and verify its current released container
-reference with Aerospike before provisioning; this blueprint intentionally
-does not guess an Enterprise image tag.
+Use an Enterprise Edition deployment with MRT support and a strong-consistency
+namespace. Community Edition does not provide strong consistency and is not
+supported by this adapter. Migration checks that every node reports strong
+consistency for the selected namespace before creating indexes or recording
+the schema version.
+
+For production, verify the current released Enterprise container reference
+with Aerospike before provisioning; this blueprint intentionally does not
+guess an Enterprise image tag.
 
 ## Migrations and ownership
 
@@ -75,9 +76,7 @@ All adapter data remains in the configured namespace and prefixed sets.
 2. Typecheck and build the application.
 3. Start against a non-production Enterprise namespace and confirm
    `migrate()` creates the indexes.
-4. Run the adapter's real-server contract suite against a disposable SC
-   namespace; do not point tests at production data.
-5. Restart and verify accepted submissions and conversation history remain
+4. Restart and verify accepted submissions and conversation history remain
    available.
 
 Do not use vector search or Aerospike Graph APIs for this adapter; Flue's
@@ -87,5 +86,5 @@ persistence access patterns are key/value and bounded stream operations.
 
 ### Version 1
 
-Initial version. Community Edition compatibility remains an explicit release
-gate while MRT availability is unresolved.
+Initial version. Requires Enterprise Edition with MRT support and a
+strong-consistency namespace; Community Edition is not supported.

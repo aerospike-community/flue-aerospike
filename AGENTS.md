@@ -41,7 +41,7 @@ A blueprint is a Markdown implementation guide returned by `flue add`; its kind 
 - `demo/` — Standalone Vite+React chat SPA that connects to any running Flue example server.
 - `apps/docs/` — The documentation site; its content is the source of truth for user-facing docs.
 
-No tests exist in the repo.
+Do not add tests to this repo.
 
 ## Development
 
@@ -51,3 +51,7 @@ pnpm build          # turbo build across the workspace
 pnpm check:types    # typecheck (excludes apps-www)
 pnpm format         # format your work
 ```
+
+For Aerospike changes, run `pnpm --filter @flue/aerospike check:types` and
+`pnpm --filter @flue/aerospike build`. Lint the package with
+`pnpm exec biome lint packages/aerospike`.

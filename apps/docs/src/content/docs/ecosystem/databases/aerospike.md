@@ -4,7 +4,7 @@ description: Persist Flue submissions, conversations, and attachments in Aerospi
 package:
   name: '@flue/aerospike'
   href: https://www.npmjs.com/package/@flue/aerospike
-lastReviewedAt: 2026-10-21
+lastReviewedAt: 2026-11-30
 ---
 
 ## Quickstart
@@ -19,21 +19,17 @@ flue add database aerospike
 The blueprint installs `@flue/aerospike`, uses the application's official
 `aerospike` Node.js client, and creates a source-root `db.ts`.
 
-## Edition compatibility gate
+## Server requirements
 
 This adapter publishes conversation appends with Aerospike multi-record
-transactions (MRT), which require a strong-consistency namespace. Strong
-consistency and MRT are currently Enterprise-only. The released
-`aerospike/aerospike-server` Community Edition image does not meet this
-requirement, so it is not a supported deployment target for this adapter
-today. Do not use it for Flue persistence unless Aerospike confirms that MRT
-and strong consistency are available in that edition.
+transactions (MRT). Use an Enterprise Edition deployment with MRT support
+and a strong-consistency namespace. Community Edition does not provide strong
+consistency and is not supported. Migration checks that every node reports
+strong consistency for the selected namespace before changing the schema.
 
 For production, use a licensed Enterprise deployment and verify its current
 released container reference and namespace configuration directly with
 Aerospike. The adapter does not select a server edition or container tag.
-Community Edition compatibility remains a release gate pending confirmation
-of the server capability.
 
 ## Configure
 

@@ -346,6 +346,13 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 				if (txn.isInDoubt()) {
 					try {
 						await txn.commit();
+						const saved = await this.row(claim.submissionId);
+						if (
+							saved?.status === 'running' &&
+							saved.attemptId === claim.attemptId &&
+							saved.ownerId === claim.ownerId
+						)
+							return publicRow(saved);
 					} catch {
 						// Recovery uses the durable owner/attempt fence.
 					}
@@ -693,6 +700,11 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 				if (txn.isInDoubt()) {
 					try {
 						await txn.commit();
+						const saved = await this.row(c.submissionId);
+						if (saved?.status === 'joining' && saved.joinedInto === hostRef.submissionId) {
+							claimed.push(publicRow(saved));
+							continue;
+						}
 					} catch {
 						// The host retry resolves an uncertain per-row claim.
 					}
@@ -809,6 +821,7 @@ function recordError(record: SubmissionSettledRecord): string | undefined {
 function publicRow(r: Row): AgentSubmission {
 	const {
 		payload: _payload,
+		chunkScope: _chunkScope,
 		settlementRecord: _sr,
 		settlementRecordId: _si,
 		settlementOutcome: _so,
