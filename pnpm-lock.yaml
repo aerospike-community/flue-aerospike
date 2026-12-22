@@ -1185,8 +1185,8 @@ importers:
         version: link:../runtime
     devDependencies:
       aerospike:
-        specifier: 7.0.1
-        version: 7.0.1
+        specifier: 8.0.0
+        version: 8.0.0
       tsdown:
         specifier: ^0.22.7
         version: 0.22.14(oxc-resolver@11.24.2)(tsx@4.23.1)(typescript@7.0.2)
@@ -1948,28 +1948,28 @@ importers:
 
 packages:
 
-  '@aerospike/prebuild-darwin-arm64@7.0.0':
-    resolution: {integrity: sha512-0W8ecKfH2FZ9cHSX2jUdRrL8xDONBUqYYH5Ukt7XoZJNe+WXXm6d9BUyBYLyLY9G2j7EaLYVeTboNZ8tuJS47A==}
+  '@aerospike/prebuild-darwin-arm64@8.0.0':
+    resolution: {integrity: sha512-mJ0Y6bg9i+eTk27yWuOyROFAdKoQAJ4ShvMpEGdjniNDlGYB0l0FdSOvAuxs1jmvQtcz7LJQSQaO6zRODZePOg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@aerospike/prebuild-darwin-x64@7.0.0':
-    resolution: {integrity: sha512-JfujCdsmm9fJuqEB5ZRybV7JzrSsMPpMyprdOzpto0EUh4lHwKWfItYhHXizGipbi5gLvgAWYmPJGGLzOqXncw==}
+  '@aerospike/prebuild-darwin-x64@8.0.0':
+    resolution: {integrity: sha512-w6rjGwqoEhYLtZcOkiPMKCTWeuGBILeYddFRP4eBlCJxH8i3tPr4Xv9H4Mm0ol8d2QK5qnDXcEfeH8Mjt11Hzw==}
     cpu: [x64]
     os: [darwin]
 
-  '@aerospike/prebuild-linux-arm64@7.0.0':
-    resolution: {integrity: sha512-NJc7AvM2x+pMAdNYid2pNDyIRKjbbcVTkdAdIlMOcnqx5idxW+Ield7QqZ+/SX9LhRnglDPu9OrP7Bi3WSDABg==}
+  '@aerospike/prebuild-linux-arm64@8.0.0':
+    resolution: {integrity: sha512-pHcUTzrDeUlKY3kDgAR1AJguvDIdRRbsWEnmuozZ5+4L40weLcW4zYX1e/RRSpyinHNZkBHDL0hRUUv4NxTKhA==}
     cpu: [arm64]
     os: [linux]
 
-  '@aerospike/prebuild-linux-x64@7.0.0':
-    resolution: {integrity: sha512-fAaLiqYiiKa6SvTFuRGj24HK96AcsodRI95xwJXcTfX3O5SDxBoWpdmXbJhRjlaq4krnUU3yFqwmEGty4AgFnw==}
+  '@aerospike/prebuild-linux-x64@8.0.0':
+    resolution: {integrity: sha512-pnwFe0mHNeSSzOsd2r7hCN2yGdFGtiXEBEu27DJcyZ7j1sqNJo0dw9/ZL+nToKr4m2E0kpWa2XrPPKn1QMrFag==}
     cpu: [x64]
     os: [linux]
 
-  '@aerospike/prebuild-win32-x64@7.0.0':
-    resolution: {integrity: sha512-CMK90b47WQi0XdaUCLBUurtouXuCR5GcZQ8ZoOlFPoDooCHbWMpVZ7mDfMhuMJ4mebIE2BX0OgKqgopzSUX5aA==}
+  '@aerospike/prebuild-win32-x64@8.0.0':
+    resolution: {integrity: sha512-AQbEM7qNL8lNX7DQDPS9dsDH+d9y50/sR3+ZdxqAS8E57rp7HBshB8c0i+qtdyupw3gZrzbb5z4uzaFHzKyTKQ==}
     cpu: [x64]
     os: [win32]
 
@@ -3260,6 +3260,9 @@ packages:
   '@isaacs/fs-minipass@4.0.1':
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
+
+  '@isaacs/nonrecursive-glob-match@1.1.9':
+    resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
 
   '@jitl/quickjs-ffi-types@0.32.0':
     resolution: {integrity: sha512-v9T+GQpmk43VDJ7d72sf0Nexhk+ArvtUihW27dy7lqAl0zBObFKtSBBIm5RBjwIhE8VwsPPm9PNuvPvNqLWUEg==}
@@ -6023,8 +6026,8 @@ packages:
   adaptivecards@1.2.3:
     resolution: {integrity: sha512-amQ5OSW3OpIkrxVKLjxVBPk/T49yuOtnqs1z5ZPfZr0+OpTovzmiHbyoAGDIsu5SNYHwOZFp/3LGOnRaALFa/g==}
 
-  aerospike@7.0.1:
-    resolution: {integrity: sha512-Jf40UJ82vr0pcUjAEIMJHutnpJVY3gwNeUcjA0wQfEMEL53hJD6tL42lLQQlYLn8B49MnW/c2atE/jginW2EPA==}
+  aerospike@8.0.0:
+    resolution: {integrity: sha512-rWY6IG+PzJ5q5QMsYIgKNWtPPQYIrtN6uobT4MPTZoWQnY7xxijZao8gsf25zyzyZsrbUhiSoOGv4O0omJtoAQ==}
     engines: {node: '>=4'}
     cpu: [x64, arm64]
     os: [linux, darwin, win32]
@@ -6223,6 +6226,10 @@ packages:
 
   brace-expansion@5.0.8:
     resolution: {integrity: sha512-JZyDyq3D4AUifKTPOB7DELf6XsB3WdPuNxCtob1vFXPsSXhdAiHBWJ/tJ8HAc9aH84BK+5JFZLNkJKx3G9kzQg==}
+    engines: {node: 20 || >=22}
+
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   braces@3.0.3:
@@ -7930,6 +7937,10 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
+  minimatch@11.0.21:
+    resolution: {integrity: sha512-MhIDAXkYLC3dd86HJ0tXjjwa1f0KqNG9God8K4clEF1RoSPN2ewMH9qbglXX2r/ik/S1ihBgFUWYVre2jwTpVg==}
+    engines: {node: 20 || >=22}
+
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
@@ -9516,19 +9527,19 @@ packages:
 
 snapshots:
 
-  '@aerospike/prebuild-darwin-arm64@7.0.0':
+  '@aerospike/prebuild-darwin-arm64@8.0.0':
     optional: true
 
-  '@aerospike/prebuild-darwin-x64@7.0.0':
+  '@aerospike/prebuild-darwin-x64@8.0.0':
     optional: true
 
-  '@aerospike/prebuild-linux-arm64@7.0.0':
+  '@aerospike/prebuild-linux-arm64@8.0.0':
     optional: true
 
-  '@aerospike/prebuild-linux-x64@7.0.0':
+  '@aerospike/prebuild-linux-x64@8.0.0':
     optional: true
 
-  '@aerospike/prebuild-win32-x64@7.0.0':
+  '@aerospike/prebuild-win32-x64@8.0.0':
     optional: true
 
   '@antfu/install-pkg@1.1.0':
@@ -10955,6 +10966,8 @@ snapshots:
   '@isaacs/fs-minipass@4.0.1':
     dependencies:
       minipass: 7.1.3
+
+  '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
   '@jitl/quickjs-ffi-types@0.32.0': {}
 
@@ -13505,15 +13518,15 @@ snapshots:
 
   adaptivecards@1.2.3: {}
 
-  aerospike@7.0.1:
+  aerospike@8.0.0:
     dependencies:
-      minimatch: 10.2.6
+      minimatch: 11.0.21
     optionalDependencies:
-      '@aerospike/prebuild-darwin-arm64': 7.0.0
-      '@aerospike/prebuild-darwin-x64': 7.0.0
-      '@aerospike/prebuild-linux-arm64': 7.0.0
-      '@aerospike/prebuild-linux-x64': 7.0.0
-      '@aerospike/prebuild-win32-x64': 7.0.0
+      '@aerospike/prebuild-darwin-arm64': 8.0.0
+      '@aerospike/prebuild-darwin-x64': 8.0.0
+      '@aerospike/prebuild-linux-arm64': 8.0.0
+      '@aerospike/prebuild-linux-x64': 8.0.0
+      '@aerospike/prebuild-win32-x64': 8.0.0
 
   agent-base@6.0.2:
     dependencies:
@@ -13769,6 +13782,10 @@ snapshots:
   bowser@2.14.1: {}
 
   brace-expansion@5.0.8:
+    dependencies:
+      balanced-match: 4.0.4
+
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -15882,6 +15899,11 @@ snapshots:
   minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.0.8
+
+  minimatch@11.0.21:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.9
+      brace-expansion: 5.1.6
 
   minimist@1.2.8:
     optional: true

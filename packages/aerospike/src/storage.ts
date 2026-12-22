@@ -45,7 +45,8 @@ export interface AerospikeClient {
 	batchWrite(records: object[]): Promise<AerospikeBatchResult[]>;
 }
 export interface AerospikeBatchResult {
-	status: number;
+	// The SDK's declaration includes status helpers as well as numeric codes.
+	status: unknown;
 	record?: AerospikeRecord;
 }
 export interface AerospikeApi {
@@ -62,7 +63,14 @@ export interface AerospikeApi {
 	batchType: { BATCH_WRITE: number };
 	BatchWritePolicy: new (policy: object) => object;
 	policy: { exists: { CREATE: number }; gen: { EQ: number } };
-	status: { ERR_INDEX_FOUND: number; ERR_RECORD_EXISTS: number };
+	status: {
+		ERR_INDEX_FOUND: number;
+		ERR_RECORD_EXISTS: number;
+		ERR_RECORD_GENERATION: number;
+		MRT_BLOCKED: number;
+		MRT_VERSION_MISMATCH: number;
+		TXN_FAILED: number;
+	};
 }
 export interface AerospikeRunner {
 	client: AerospikeClient;
@@ -92,6 +100,17 @@ export class AerospikeRecords {
 		readonly namespace: string,
 		readonly prefix: string,
 	) {}
+	isTransactionConflict(error: unknown, allowRecordExists = false): boolean {
+		const code = errorCode(error);
+		const { status } = this.api;
+		return (
+			code === status.ERR_RECORD_GENERATION ||
+			code === status.MRT_BLOCKED ||
+			code === status.MRT_VERSION_MISMATCH ||
+			code === status.TXN_FAILED ||
+			(allowRecordExists && code === status.ERR_RECORD_EXISTS)
+		);
+	}
 	key(set: string, id: string): AerospikeKey {
 		const setName = `${this.prefix}${set}`;
 		const digest = createHash('sha256')
@@ -157,10 +176,11 @@ export class AerospikeRecords {
 					const result = results[index];
 					if (!result)
 						throw new Error(`@flue/aerospike batch read returned no result for ${set}/${id}.`);
-					if (result.status === NOT_FOUND) return null;
-					if (result.status !== 0)
+					const status = batchStatus(result);
+					if (status === NOT_FOUND) return null;
+					if (status !== 0)
 						throw new Error(
-							`@flue/aerospike batch read failed for ${set}/${id} with status ${result.status}.`,
+							`@flue/aerospike batch read failed for ${set}/${id} with status ${status}.`,
 						);
 					if (!result.record)
 						throw new Error(
@@ -194,7 +214,7 @@ export class AerospikeRecords {
 				}),
 			}));
 			const results = await this.client.batchWrite(records);
-			statuses.push(...results.map((result) => result.status));
+			statuses.push(...results.map(batchStatus));
 		}
 		return statuses;
 	}
@@ -348,7 +368,12 @@ export class AerospikeRecords {
 		};
 	}
 }
-export function errorCode(error: unknown): number | undefined {
+function batchStatus({ status }: AerospikeBatchResult): number {
+	if (typeof status !== 'number')
+		throw new Error('@flue/aerospike batch operation returned a nonnumeric status.');
+	return status;
+}
+function errorCode(error: unknown): number | undefined {
 	return typeof error === 'object' && error !== null && 'code' in error
 		? Number((error as { code: unknown }).code)
 		: undefined;

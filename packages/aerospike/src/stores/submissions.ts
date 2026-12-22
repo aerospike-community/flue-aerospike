@@ -19,8 +19,9 @@ import {
 	prepareSubmissionAttachments,
 } from '@flue/runtime/adapter';
 import type { SubmissionChunkRow } from '@flue/runtime/adapter';
-import { AerospikeRecords, compositeId } from '../storage.ts';
+import { type AerospikeRecords, compositeId } from '../storage.ts';
 
+type SequenceRecord = { value: number };
 type Row = AgentSubmission & {
 	payload: string;
 	chunkScope: string;
@@ -153,10 +154,11 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 				scopeForChunks = await payloadScope(payload, prepared.chunks);
 				if (await this.db.get<Row>('submissions', submissionId)) return;
 				await this.replaceChunks(submissionId, prepared.chunks, scopeForChunks);
+				const watermarkId = sessionWatermarkId(sessionKey);
 				for (let retry = 0; retry < 32; retry++) {
-					const txn = this.db.transaction(1, 2);
+					const txn = this.db.transaction(1, 3);
 					try {
-						const counter = await this.db.getInTransaction<{ value: number }>(
+						const counter = await this.db.getInTransaction<SequenceRecord>(
 							'meta',
 							'submission_sequence',
 							txn.policy,
@@ -181,6 +183,7 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 								txn.policy,
 							);
 						}
+						await this.db.putInTransaction('meta', watermarkId, { value: sequence }, txn.policy);
 						const row: Row = {
 							submissionId,
 							sessionKey,
@@ -202,20 +205,25 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 						await txn.commit();
 						return;
 					} catch (error) {
-						if (txn.isInDoubt()) {
+						const inDoubt = txn.isInDoubt();
+						if (inDoubt) {
 							try {
 								await txn.commit();
 								return;
 							} catch {
-								// An exact admission replay below resolves the outcome.
+								// The durable submission row can still resolve the outcome.
 							}
 						} else {
 							try {
 								await txn.abort();
 							} catch {}
 						}
-						if (await this.db.get<Row>('submissions', submissionId)) return;
-						if ([3, 5, 120, 121].includes(Number((error as { code?: number })?.code))) continue;
+						try {
+							if (await this.db.get<Row>('submissions', submissionId)) return;
+						} catch (readError) {
+							if (!inDoubt) throw readError;
+						}
+						if (!inDoubt && this.db.isTransactionConflict(error, true)) continue;
 						throw error;
 					}
 				}
@@ -295,11 +303,11 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 	}
 	async claimSubmission(claim: SubmissionClaimRef) {
 		for (let retry = 0; retry < 32; retry++) {
-			const sequenceSnapshot = await this.db.get<{ value: number }>('meta', 'submission_sequence');
-			if (!sequenceSnapshot) return null;
 			const candidate = await this.row(claim.submissionId);
 			if (!candidate || candidate.status !== 'queued' || candidate.canonicalReadyAt === null)
 				return null;
+			const watermarkId = sessionWatermarkId(candidate.sessionKey);
+			const watermarkSnapshot = await this.db.get<SequenceRecord>('meta', watermarkId);
 			const earlier = (await this.rowsForSession(candidate.sessionKey)).some(
 				(row) => unsettled(row.status) && row.sequence < candidate.sequence,
 			);
@@ -307,9 +315,9 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 
 			const txn = this.db.transaction(2, 1);
 			try {
-				const sequence = await this.db.getInTransaction<{ value: number }>(
+				const watermark = await this.db.getInTransaction<SequenceRecord>(
 					'meta',
-					'submission_sequence',
+					watermarkId,
 					txn.policy,
 				);
 				const row = await this.db.getInTransaction<Row>(
@@ -318,9 +326,10 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 					txn.policy,
 				);
 				if (
-					!sequence ||
-					sequence.generation !== sequenceSnapshot.generation ||
+					watermark?.value.value !== watermarkSnapshot?.value.value ||
 					!row ||
+					row.value.sessionKey !== candidate.sessionKey ||
+					row.value.sequence !== candidate.sequence ||
 					row.value.status !== 'queued' ||
 					row.value.canonicalReadyAt === null
 				) {
@@ -356,12 +365,12 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 					} catch {
 						// Recovery uses the durable owner/attempt fence.
 					}
-				} else {
-					try {
-						await txn.abort();
-					} catch {}
+					throw error;
 				}
-				if ([3, 120, 121].includes(Number((error as { code?: number })?.code))) continue;
+				try {
+					await txn.abort();
+				} catch {}
+				if (this.db.isTransactionConflict(error)) continue;
 				throw error;
 			}
 		}
@@ -490,12 +499,12 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 							)
 								return obligation(saved);
 						} catch {}
-					} else {
-						try {
-							await txn.abort();
-						} catch {}
+						throw error;
 					}
-					if ([3, 120, 121].includes(Number((error as { code?: number })?.code))) continue;
+					try {
+						await txn.abort();
+					} catch {}
+					if (this.db.isTransactionConflict(error)) continue;
 					throw error;
 				}
 			}
@@ -650,8 +659,8 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 	async claimJoinableSubmissions(hostRef: SubmissionAttemptRef, agentName: string) {
 		const host = await this.row(hostRef.submissionId);
 		if (!host || host.status !== 'running' || host.attemptId !== hostRef.attemptId) return [];
-		const sequenceSnapshot = await this.db.get<{ value: number }>('meta', 'submission_sequence');
-		if (!sequenceSnapshot) return [];
+		const watermarkId = sessionWatermarkId(host.sessionKey);
+		const watermarkSnapshot = await this.db.get<SequenceRecord>('meta', watermarkId);
 		const candidates = (await this.rowsForSession(host.sessionKey))
 			.filter((r) => unsettled(r.status) && r.sequence > host.sequence)
 			.sort(order);
@@ -667,20 +676,22 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 				break;
 			const txn = this.db.transaction(3, 1);
 			try {
-				const [currentHost, sequence, current] = await Promise.all([
+				const [currentHost, watermark, current] = await Promise.all([
 					this.db.getInTransaction<Row>('submissions', hostRef.submissionId, txn.policy),
-					this.db.getInTransaction<{ value: number }>('meta', 'submission_sequence', txn.policy),
+					this.db.getInTransaction<SequenceRecord>('meta', watermarkId, txn.policy),
 					this.db.getInTransaction<Row>('submissions', c.submissionId, txn.policy),
 				]);
 				if (
 					!currentHost ||
+					currentHost.value.sessionKey !== host.sessionKey ||
+					currentHost.value.sequence !== host.sequence ||
 					currentHost.value.status !== 'running' ||
 					currentHost.value.attemptId !== hostRef.attemptId ||
-					!sequence ||
-					sequence.generation !== sequenceSnapshot.generation ||
+					watermark?.value.value !== watermarkSnapshot?.value.value ||
 					!current ||
 					current.value.status !== 'queued' ||
 					current.value.sessionKey !== host.sessionKey ||
+					current.value.sequence !== c.sequence ||
 					current.value.canonicalReadyAt === null ||
 					current.value.input.agent !== agentName ||
 					current.value.abortRequestedAt !== undefined
@@ -708,12 +719,12 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 					} catch {
 						// The host retry resolves an uncertain per-row claim.
 					}
-				} else {
-					try {
-						await txn.abort();
-					} catch {}
+					throw error;
 				}
-				if ([3, 120, 121].includes(Number((error as { code?: number })?.code))) break;
+				try {
+					await txn.abort();
+				} catch {}
+				if (this.db.isTransactionConflict(error)) break;
 				throw error;
 			}
 		}
@@ -760,12 +771,12 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 					await txn.commit();
 					return true;
 				} catch {}
-			} else {
-				try {
-					await txn.abort();
-				} catch {}
+				throw error;
 			}
-			if ([3, 120, 121].includes(Number((error as { code?: number })?.code))) return false;
+			try {
+				await txn.abort();
+			} catch {}
+			if (this.db.isTransactionConflict(error)) return false;
 			throw error;
 		}
 	}
@@ -790,6 +801,9 @@ export class AerospikeSubmissions implements AgentSubmissionStore {
 			.sort(order)
 			.map(publicRow);
 	}
+}
+function sessionWatermarkId(sessionKey: string) {
+	return compositeId('submission_session_watermark', sessionKey);
 }
 function owns(r: Row | null, ref: SubmissionAttemptRef) {
 	return Boolean(r && r.status === 'running' && r.attemptId === ref.attemptId);

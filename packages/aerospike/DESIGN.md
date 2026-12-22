@@ -28,11 +28,15 @@ implementation lives beside this document.
   multi-record transaction (MRT) support is required. Community Edition does
   not provide strong consistency and is not a supported target. Migration
   rejects namespaces that do not report strong consistency on every node.
+- The adapter uses the official Node.js client 8.0.0. Its queries do not mix
+  bin selections with operations, and on-disk keys are hex digests, so the
+  client's change to embedded NUL handling does not change record keys.
 
 ## Schema guide
 
 All records live in the caller-selected namespace and in adapter-prefixed
-sets. The adapter format version and admission sequence live in the `meta` set.
+sets. The adapter format version, global admission sequence, and per-session
+admission watermarks live in the `meta` set.
 The adapter rejects an unknown or newer format before interpreting payloads.
 Migrations create required indexes before stamping the new version, so an
 interrupted index setup cannot make the schema appear ready.
@@ -44,7 +48,8 @@ a digest-key hit whose stored identity differs fails closed.
 
 | Set                 | Logical record                                         | Primary-key tuple                                           | Important bins                                                           |
 | ------------------- | ------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `meta`              | Format stamp, admission sequence, fold checkpoints     | `"format"`, `"submission_sequence"`, `"checkpoint:" + path` | `data` JSON; one record per control item                                 |
+| `meta`              | Format stamp, global sequence, fold checkpoints        | `"format"`, `"submission_sequence"`, `"checkpoint:" + path` | `data` JSON; one record per control item                                 |
+| `meta`              | Per-session admission watermark                        | `["submission_session_watermark", sessionKey]`              | `data` JSON with the session's latest global sequence                    |
 | `submissions`       | One durable submission row                             | `submissionId`                                              | `data`, `status`, `session_key`, `sequence`, `joined_into`, `logical_id` |
 | `submission_chunks` | One persisted attachment chunk in a submission payload | `[submissionId, scope, itemId, index]`                      | `data`, `submission_id`, `logical_id`                                    |
 | `streams`           | One canonical stream and its producer state            | `path`                                                      | `data`, `path`, `logical_id`                                             |
@@ -62,8 +67,8 @@ normalized or case-folded.
 - Submission lookup and mutation use the deterministic submission primary
   key. Session ordering is by the durable global `sequence`; runnable-head
   selection scans/subselects queued and blocking statuses and orders by that
-  sequence. Claim writes are conditional on the observed generation and
-  expected status. A stale generation or changed status loses without mutation.
+  sequence. Claim MRTs check the relevant row state and verify the session's
+  admission watermark without reading the global allocator.
 - Recovery/status operations use the status index; session ordering and abort
   enumeration use the session-key index; joined-row recovery uses the
   `joined_into` index. Stream batch reads use bounded primary-key batch reads;
@@ -89,11 +94,31 @@ normalized or case-folded.
 ### Submission ledger
 
 Submission admission is idempotent by submission id and compares the full
-persisted payload on replay. Sequence assignment and row creation must be
-atomic with respect to the sequence allocator; a missing/duplicate sequence
-must not reorder admitted work. Per-row state transitions use generation
-conditional writes and compare every relevant gate (status, attempt id, owner,
-join host) in the same update.
+persisted payload on replay. One MRT advances the global sequence allocator,
+upserts that value as the session's admission watermark, and creates the
+submission row. The public `sequence` and global ordering are unchanged.
+Single-row state transitions use generation conditional writes and compare
+every relevant gate (status, attempt id, owner, join host) in the same update.
+
+`claimSubmission` and `claimJoinableSubmissions` fetch the candidate or host,
+snapshot that session's watermark before the session query, then reread it
+inside the claim MRT. They compare the monotonic sequence value, not the
+wrapping record generation. The MRT verifies the watermark's record version at
+commit when present, so admissions in other sessions do not invalidate claims.
+
+Existing sessions need neither a backfill nor a fallback to the global
+allocator. A missing watermark is valid when both reads see it missing. If the
+first watermark is created after the transactional reread, that admission's
+global sequence is strictly later than every legacy query candidate, so it
+cannot insert a row ahead of any of them. Drain old admission writers before
+using the upgraded adapter: writers that do not advance watermarks must not
+run alongside watermark-based claimers.
+
+Submission and stream MRTs treat commit-time read verification failures
+(`TXN_FAILED`) as conflicts after rollback. An in-doubt commit is retried only
+on the same transaction, with durable read-back where applicable. If the
+outcome is still unknown, the original error is propagated instead of starting
+a new MRT.
 
 Session abort is a per-row idempotent operation: enumerate unsettled session
 rows, and set `abortRequestedAt` with first-writer-wins conditional updates.
@@ -104,7 +129,7 @@ all-session stamping is made.
 
 `claimJoinableSubmissions` observes the host and queued session prefix in
 sequence order. It uses a small MRT per delivery to read the current host,
-sequence allocator, and candidate, then conditionally changes one row from
+session watermark, and candidate, then conditionally changes one row from
 `queued` to `joining`. It stops at the first non-joinable or concurrently
 changed row. Once a row is `joining`, another claimant stops instead of
 skipping it, so a competing host cannot claim a later row out of order. A
@@ -168,6 +193,10 @@ returned.
   unbounded record bin.
 - Stream history and submission rows are durable and have no TTL. Immutable
   attachment chunks/manifests likewise have no TTL while referenced.
+- Session admission fencing adds one durable `meta` record per session that
+  receives an admission and one extra write per admission MRT. Other sessions'
+  admissions no longer contend with claims through a shared read, but all
+  admissions still contend on the global sequence allocator.
 - The global admission sequence allocator and each stream's metadata record
   are serialized coordination points. The admission allocator is intentionally
   shared to preserve the runtime's global ordering contract; stream metadata

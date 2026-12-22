@@ -17,7 +17,7 @@ import type {
 	ConversationStreamStore,
 } from '@flue/runtime/adapter';
 import type { AgentSubmission } from '@flue/runtime/adapter';
-import { AerospikeRecords, compositeId, errorCode } from '../storage.ts';
+import { type AerospikeRecords, compositeId } from '../storage.ts';
 
 type Meta = ConversationStreamMeta & { path: string };
 type Batch = ConversationStreamBatch & {
@@ -229,13 +229,12 @@ export class AerospikeStreams implements ConversationStreamStore {
 						// The same transaction remains the authority; an exact
 						// producer retry resolves any still-unknown outcome.
 					}
-				} else {
-					try {
-						await txn.abort();
-					} catch {}
+					throw error;
 				}
-				if (errorCode(error) === 3 || errorCode(error) === 120 || errorCode(error) === 121)
-					continue;
+				try {
+					await txn.abort();
+				} catch {}
+				if (this.db.isTransactionConflict(error)) continue;
 				throw error;
 			}
 		}
@@ -332,9 +331,7 @@ export class AerospikeStreams implements ConversationStreamStore {
 			return row.value;
 		});
 		const chunkKeys = headers.flatMap((header) =>
-			Array.from({ length: header.chunkCount }, (_, i) =>
-				compositeId(path, header.offset, i),
-			),
+			Array.from({ length: header.chunkCount }, (_, i) => compositeId(path, header.offset, i)),
 		);
 		const chunks = await this.db.getMany<string>('stream_chunks', chunkKeys);
 		const batches: ConversationStreamBatch[] = [];
